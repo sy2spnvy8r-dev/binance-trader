@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🦐 小虾米 · Binance Trader</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <h1 class="logo">🦐 小虾米 <span class="sub">Binance Trader</span></h1>
+      </div>
+      <div class="header-center">
+        <div class="symbol-info" id="symbolInfo">
+          <span class="symbol-name" id="symbolName">BTCUSDT</span>
+          <span class="symbol-price" id="symbolPrice">--</span>
+          <span class="symbol-change" id="symbolChange">--</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="timeframe-group" id="timeframeGroup">
+          <button class="tf-btn" data-tf="1m">1m</button>
+          <button class="tf-btn" data-tf="5m">5m</button>
+          <button class="tf-btn" data-tf="15m">15m</button>
+          <button class="tf-btn" data-tf="1h" data-active="true">1H</button>
+          <button class="tf-btn" data-tf="4h">4H</button>
+          <button class="tf-btn" data-tf="1d">1D</button>
+        </div>
+        <button class="icon-btn" id="btnSettings" title="API 设置">⚙️</button>
+        <button class="icon-btn" id="btnAlerts" title="价格预警">🔔</button>
+      </div>
+    </header>
+
+    <div class="main">
+      <!-- Sidebar: Ticker List -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <h3>📊 热门交易对</h3>
+          <input type="text" class="search-input" id="searchInput" placeholder="搜索...">
+        </div>
+        <div class="ticker-list" id="tickerList">
+          <div class="loading">加载中...</div>
+        </div>
+      </aside>
+
+      <!-- Center: Chart + Tabs -->
+      <main class="content">
+        <!-- Chart Controls -->
+        <div class="chart-controls">
+          <div class="indicator-group">
+            <label class="ind-toggle"><input type="checkbox" id="chkMA" checked> <span>MA</span></label>
+            <label class="ind-toggle"><input type="checkbox" id="chkEMA"> <span>EMA</span></label>
+            <label class="ind-toggle"><input type="checkbox" id="chkBOLL"> <span>BOLL</span></label>
+            <label class="ind-toggle"><input type="checkbox" id="chkVOL"> <span>VOL MA</span></label>
+            <span class="ind-sep">|</span>
+            <label class="ind-toggle"><input type="checkbox" id="chkMACD"> <span>MACD</span></label>
+            <label class="ind-toggle"><input type="checkbox" id="chkRSI"> <span>RSI</span></label>
+            <label class="ind-toggle"><input type="checkbox" id="chkKDJ"> <span>KDJ</span></label>
+            <label class="ind-toggle"><input type="checkbox" id="chkATR"> <span>ATR</span></label>
+          </div>
+        </div>
+        <div class="chart-container" id="chartContainer">
+          <div class="chart-loading" id="chartLoading">加载K线数据...</div>
+        </div>
+        <!-- Sub-panes for indicators -->
+        <div class="sub-panes" id="subPanes">
+          <div class="sub-pane" id="paneMACD" style="display:none">
+            <div class="sub-pane-header">MACD (12,26,9)</div>
+            <div class="sub-pane-chart" id="chartMACD"></div>
+          </div>
+          <div class="sub-pane" id="paneRSI" style="display:none">
+            <div class="sub-pane-header">RSI (14)</div>
+            <div class="sub-pane-chart" id="chartRSI"></div>
+          </div>
+          <div class="sub-pane" id="paneKDJ" style="display:none">
+            <div class="sub-pane-header">KDJ (9,3,3)</div>
+            <div class="sub-pane-chart" id="chartKDJ"></div>
+          </div>
+          <div class="sub-pane" id="paneATR" style="display:none">
+            <div class="sub-pane-header">ATR (14)</div>
+            <div class="sub-pane-chart" id="chartATR"></div>
+          </div>
+        </div>
+
+        <!-- Bottom Tabs -->
+        <div class="bottom-section">
+          <div class="tab-bar" id="tabBar">
+            <button class="tab active" data-tab="orderbook">📖 订单簿</button>
+            <button class="tab" data-tab="trades">⚡ 最新成交</button>
+            <button class="tab" data-tab="trade">💹 交易</button>
+            <button class="tab" data-tab="tpsl">🎯 止盈止损</button>
+            <button class="tab" data-tab="positions">📋 持仓</button>
+            <button class="tab" data-tab="history">📜 历史</button>
+          </div>
+          <div class="tab-panels">
+            <!-- Order Book -->
+            <div class="tab-panel active" id="panel-orderbook">
+              <div class="orderbook">
+                <div class="ob-col ob-bids" id="obBids"></div>
+                <div class="ob-col ob-asks" id="obAsks"></div>
+              </div>
+            </div>
+
+            <!-- Recent Trades -->
+            <div class="tab-panel" id="panel-trades">
+              <div class="trades-list" id="tradesList"></div>
+            </div>
+
+            <!-- Trade Panel -->
+            <div class="tab-panel" id="panel-trade">
+              <div class="trade-panel">
+                <div class="trade-side">
+                  <div class="trade-form buy-form">
+                    <h4 class="form-title buy">买入</h4>
+                    <div class="form-row">
+                      <label>类型</label>
+                      <select id="buyOrderType">
+                        <option value="LIMIT">限价</option>
+                        <option value="MARKET">市价</option>
+                      </select>
+                    </div>
+                    <div class="form-row" id="buyPriceRow">
+                      <label>价格</label>
+                      <input type="number" id="buyPrice" placeholder="价格" step="0.01">
+                    </div>
+                    <div class="form-row">
+                      <label>数量</label>
+                      <input type="number" id="buyQty" placeholder="数量" step="0.0001">
+                    </div>
+                    <div class="form-row pct-btns">
+                      <button class="pct-btn" data-pct="25" data-side="buy">25%</button>
+                      <button class="pct-btn" data-pct="50" data-side="buy">50%</button>
+                      <button class="pct-btn" data-pct="75" data-side="buy">75%</button>
+                      <button class="pct-btn" data-pct="100" data-side="buy">100%</button>
+                    </div>
+                    <button class="trade-btn buy-btn" id="btnBuy">买入 BTC</button>
+                    <div class="form-info">
+                      <span>可用: <strong id="buyAvail">--</strong></span>
+                    </div>
+                  </div>
+                </div>
+                <div class="trade-side">
+                  <div class="trade-form sell-form">
+                    <h4 class="form-title sell">卖出</h4>
+                    <div class="form-row">
+                      <label>类型</label>
+                      <select id="sellOrderType">
+                        <option value="LIMIT">限价</option>
+                        <option value="MARKET">市价</option>
+                      </select>
+                    </div>
+                    <div class="form-row" id="sellPriceRow">
+                      <label>价格</label>
+                      <input type="number" id="sellPrice" placeholder="价格" step="0.01">
+                    </div>
+                    <div class="form-row">
+                      <label>数量</label>
+                      <input type="number" id="sellQty" placeholder="数量" step="0.0001">
+                    </div>
+                    <div class="form-row pct-btns">
+                      <button class="pct-btn" data-pct="25" data-side="sell">25%</button>
+                      <button class="pct-btn" data-pct="50" data-side="sell">50%</button>
+                      <button class="pct-btn" data-pct="75" data-side="sell">75%</button>
+                      <button class="pct-btn" data-pct="100" data-side="sell">100%</button>
+                    </div>
+                    <button class="trade-btn sell-btn" id="btnSell">卖出 BTC</button>
+                    <div class="form-info">
+                      <span>可用: <strong id="sellAvail">--</strong></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TP/SL Panel -->
+            <div class="tab-panel" id="panel-tpsl">
+              <div class="tpsl-panel">
+                <div class="tpsl-form-area">
+                  <h4 class="form-title" style="color:var(--yellow)">🎯 OCO 止盈止损</h4>
+                  <p class="tpsl-desc">设置止盈价和止损价，任一触发后另一个自动取消</p>
+                  <div class="tpsl-grid">
+                    <div class="form-row">
+                      <label>方向</label>
+                      <select id="tpslSide">
+                        <option value="SELL">卖出（多单止盈止损）</option>
+                        <option value="BUY">买入（空单止盈止损）</option>
+                      </select>
+                    </div>
+                    <div class="form-row">
+                      <label>数量</label>
+                      <input type="number" id="tpslQty" placeholder="数量" step="0.0001">
+                    </div>
+                    <div class="form-row">
+                      <label>止盈价</label>
+                      <input type="number" id="tpslTpPrice" placeholder="止盈限价" step="0.01">
+                    </div>
+                    <div class="form-row">
+                      <label>止损触发</label>
+                      <input type="number" id="tpslSlTrigger" placeholder="止损触发价" step="0.01">
+                    </div>
+                    <div class="form-row">
+                      <label>止损限价</label>
+                      <input type="number" id="tpslSlPrice" placeholder="止损限价（通常=触发价）" step="0.01">
+                    </div>
+                    <div class="form-row pct-btns" style="grid-column: span 2">
+                      <button class="pct-btn" data-pct="25" data-target="tpsl">25%</button>
+                      <button class="pct-btn" data-pct="50" data-target="tpsl">50%</button>
+                      <button class="pct-btn" data-pct="75" data-target="tpsl">75%</button>
+                      <button class="pct-btn" data-pct="100" data-target="tpsl">100%</button>
+                    </div>
+                  </div>
+                  <button class="trade-btn" id="btnTPSL" style="background:var(--yellow);color:var(--bg-primary)">提交 OCO 订单</button>
+                </div>
+                <div class="tpsl-active-area">
+                  <h4 style="font-size:13px;color:var(--text-secondary);margin-bottom:8px">活跃止盈止损</h4>
+                  <div class="data-table-wrap" style="max-height:180px">
+                    <table class="data-table">
+                      <thead><tr><th>方向</th><th>止盈价</th><th>止损触发</th><th>数量</th><th>操作</th></tr></thead>
+                      <tbody id="ocoBody"><tr><td colspan="5" class="empty-msg">请先配置 API Key</td></tr></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+              <div class="trade-panel">
+                <div class="trade-side">
+                  <div class="trade-form buy-form">
+                    <h4 class="form-title buy">买入</h4>
+                    <div class="form-row">
+                      <label>类型</label>
+                      <select id="buyOrderType">
+                        <option value="LIMIT">限价</option>
+                        <option value="MARKET">市价</option>
+                      </select>
+                    </div>
+                    <div class="form-row" id="buyPriceRow">
+                      <label>价格</label>
+                      <input type="number" id="buyPrice" placeholder="价格" step="0.01">
+                    </div>
+                    <div class="form-row">
+                      <label>数量</label>
+                      <input type="number" id="buyQty" placeholder="数量" step="0.0001">
+                    </div>
+                    <div class="form-row pct-btns">
+                      <button class="pct-btn" data-pct="25" data-side="buy">25%</button>
+                      <button class="pct-btn" data-pct="50" data-side="buy">50%</button>
+                      <button class="pct-btn" data-pct="75" data-side="buy">75%</button>
+                      <button class="pct-btn" data-pct="100" data-side="buy">100%</button>
+                    </div>
+                    <button class="trade-btn buy-btn" id="btnBuy">买入 BTC</button>
+                    <div class="form-info">
+                      <span>可用: <strong id="buyAvail">--</strong></span>
+                    </div>
+                  </div>
+                </div>
+                <div class="trade-side">
+                  <div class="trade-form sell-form">
+                    <h4 class="form-title sell">卖出</h4>
+                    <div class="form-row">
+                      <label>类型</label>
+                      <select id="sellOrderType">
+                        <option value="LIMIT">限价</option>
+                        <option value="MARKET">市价</option>
+                      </select>
+                    </div>
+                    <div class="form-row" id="sellPriceRow">
+                      <label>价格</label>
+                      <input type="number" id="sellPrice" placeholder="价格" step="0.01">
+                    </div>
+                    <div class="form-row">
+                      <label>数量</label>
+                      <input type="number" id="sellQty" placeholder="数量" step="0.0001">
+                    </div>
+                    <div class="form-row pct-btns">
+                      <button class="pct-btn" data-pct="25" data-side="sell">25%</button>
+                      <button class="pct-btn" data-pct="50" data-side="sell">50%</button>
+                      <button class="pct-btn" data-pct="75" data-side="sell">75%</button>
+                      <button class="pct-btn" data-pct="100" data-side="sell">100%</button>
+                    </div>
+                    <button class="trade-btn sell-btn" id="btnSell">卖出 BTC</button>
+                    <div class="form-info">
+                      <span>可用: <strong id="sellAvail">--</strong></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Positions -->
+            <div class="tab-panel" id="panel-positions">
+              <div class="data-table-wrap">
+                <table class="data-table" id="positionsTable">
+                  <thead><tr><th>资产</th><th>可用</th><th>冻结</th><th>估值(USDT)</th></tr></thead>
+                  <tbody id="positionsBody"><tr><td colspan="4" class="empty-msg">请先配置 API Key</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- History -->
+            <div class="tab-panel" id="panel-history">
+              <div class="data-table-wrap">
+                <table class="data-table" id="historyTable">
+                  <thead><tr><th>方向</th><th>价格</th><th>数量</th><th>成交额</th><th>时间</th></tr></thead>
+                  <tbody id="historyBody"><tr><td colspan="5" class="empty-msg">请先配置 API Key</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="modalSettings">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>⚙️ API 设置</h3>
+        <button class="modal-close" id="closeSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-note">🔑 API Key 仅存储在浏览器本地，不会上传到服务器</p>
+        <div class="form-row">
+          <label>API Key</label>
+          <input type="password" id="apiKeyInput" placeholder="输入你的 Binance API Key">
+        </div>
+        <div class="form-row">
+          <label>Secret Key</label>
+          <input type="password" id="secretKeyInput" placeholder="输入你的 Binance Secret Key">
+        </div>
+        <div class="modal-actions">
+          <button class="btn-primary" id="btnSaveApi">保存</button>
+          <button class="btn-secondary" id="btnClearApi">清除</button>
+        </div>
+        <div class="api-status" id="apiStatus"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alerts Modal -->
+  <div class="modal-overlay" id="modalAlerts">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>🔔 价格预警</h3>
+        <button class="modal-close" id="closeAlerts">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert-form">
+          <div class="form-row">
+            <label>交易对</label>
+            <input type="text" id="alertSymbol" placeholder="BTCUSDT">
+          </div>
+          <div class="form-row">
+            <label>目标价格</label>
+            <input type="number" id="alertPrice" placeholder="目标价格" step="0.01">
+          </div>
+          <div class="form-row">
+            <label>条件</label>
+            <select id="alertCondition">
+              <option value="above">涨破 ↑</option>
+              <option value="below">跌破 ↓</option>
+            </select>
+          </div>
+          <button class="btn-primary" id="btnAddAlert">添加预警</button>
+        </div>
+        <div class="alert-list" id="alertList">
+          <p class="empty-msg">暂无预警</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
